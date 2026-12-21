@@ -6,7 +6,13 @@ var DATA = JSON.parse(svg.dataset.buildings || '{}');
 // The last stall the user clicked (so it stays highlighted after pressing Back).
 var LAST_KEY = 'market-last-stall';
 var lastSaved = null;
-try { lastSaved = sessionStorage.getItem(LAST_KEY); } catch (err) {}
+try {
+    // "market-came-back" is set only when returning with the Back button.
+    if (sessionStorage.getItem('market-came-back')) {
+        lastSaved = sessionStorage.getItem(LAST_KEY);
+        sessionStorage.removeItem('market-came-back');
+    }
+} catch (err) {}
 var restoreRect = null;
 
 // x, y, w, h are SVG coordinates. v = vertical building (label rotated on the left).
@@ -15,24 +21,28 @@ var BUILDINGS = [
     { id: 'b7a',  label: 'BLDG. 7A',        x: 192, y: 8,   w: 80,  h: 187, v: true },
     { id: 'b2',   label: 'BLDG. 2',         x: 292, y: 8,   w: 178, h: 75 },
     { id: 'b1',   label: 'BLDG. 1',         x: 485, y: 9,   w: 170, h: 75 },
-    { id: 'b5',   label: 'BLDG. 5',         x: 370, y: 112, w: 220, h: 62 },
-    { id: 'b4',   label: 'BLDG. 4',         x: 285, y: 112, w: 62,  h: 196, v: true },
-    { id: 'b3',   label: 'BLDG. 3',         x: 612, y: 110, w: 70,  h: 195, v: true },
-    { id: 'b7',   label: 'BLDG. 7 1ST FL.', x: 35,  y: 240, w: 200, h: 62,  fs: 13 },
-    { id: 'b7f2', label: 'BLDG. 7 2ND FL.', x: 35,  y: 306, w: 200, h: 38,  fs: 11 },
-    { id: 'rl',   label: 'ROW L',           x: 23,  y: 350, w: 217, h: 62 },
-    { id: 'rk',   label: 'ROW K',           x: 254, y: 348, w: 134, h: 62 },
-    { id: 'vs',   label: 'VEG. SEC.',       x: 360, y: 195, w: 115, h: 70,  fs: 12 },
-    { id: 'ds',   label: 'DRIED SEC.',      x: 487, y: 195, w: 115, h: 70,  fs: 12 },
-    { id: 'ms',   label: 'MEAT SEC.',       x: 405, y: 345, w: 135, h: 65,  fs: 13 },
-    { id: 'fs',   label: 'FISH SEC.',       x: 552, y: 345, w: 135, h: 65,  fs: 13 },
-    { id: 'p1',   label: 'PAINITAN SEC.',   x: 720, y: 260, w: 190, h: 55,  fs: 11 }
+    { id: 'b4',   label: 'BLDG. 4',         x: 285, y: 105, w: 62,  h: 222, v: true },
+    { id: 'b5',   label: 'BLDG. 5',         x: 372, y: 105, w: 220, h: 58 },
+    { id: 'b3',   label: 'BLDG. 3',         x: 612, y: 105, w: 70,  h: 222, v: true },
+    // BLDG. 6 sections
+    { id: 'vs',   label: 'VEG. SEC.',       mapLabel: 'VEG.',  x: 364, y: 192, w: 57, h: 131, fs: 11 },
+    { id: 'fs',   label: 'FISH SEC.',       mapLabel: 'FISH',  x: 423, y: 192, w: 57, h: 131, fs: 11 },
+    { id: 'ms',   label: 'MEAT SEC.',       mapLabel: 'MEAT',  x: 482, y: 192, w: 57, h: 131, fs: 11 },
+    { id: 'ds',   label: 'DRIED SEC.',      mapLabel: 'DRIED', x: 541, y: 192, w: 57, h: 131, fs: 11 },
+    { id: 'b7',   label: 'BLDG. 7 1ST FL.', x: 90,  y: 201, w: 180, h: 62,  fs: 13 },
+    { id: 'b7f2', label: 'BLDG. 7 2ND FL.', mapLabel: '2ND FL.', x: 90, y: 266, w: 180, h: 61, fs: 11 },
+    { id: 'rl',   label: 'ROW L',           x: 90,  y: 350, w: 152, h: 62 },
+    { id: 'rk',   label: 'ROW K',           x: 252, y: 350, w: 100, h: 62 },
+    { id: 'p1',   label: 'PAINITAN SEC.',   x: 720, y: 258, w: 190, h: 52,  fs: 11 },
+    { id: 'p2',   label: 'PAINITAN SEC. 2', x: 720, y: 316, w: 190, h: 52,  fs: 11 },
+    { id: 'p3',   label: 'PAINITAN SEC. 3', x: 720, y: 374, w: 190, h: 52,  fs: 11 }
 ];
 
 // Non-interactive landmarks
 var LANDMARKS = [
     { label: 'PALOMPON', label2: 'CIVIC CENTER', x: 711, y: 9, w: 242, h: 204 },
-    { label: 'METRO BANK', x: 773, y: 214, w: 115, h: 40, fs: 10 }
+    { label: 'METRO BANK', x: 773, y: 214, w: 115, h: 40, fs: 10 },
+    { label: 'BAYWALK', x: 362, y: 350, w: 338, h: 62, fs: 18 }
 ];
 
 var STALL_COLORS = { paid: '#22c55e', unpaid: '#d1d5db', overdue: '#ef4444' };
@@ -66,6 +76,7 @@ function addText(g, str, cx, cy, fs, rotate, weight) {
 }
 
 function drawStalls(g, b, stalls) {
+    b = Object.assign({}, b, { label: b.mapLabel || b.label });
     var n = stalls.length;
     var fs = 13, pad = 6, gap = 3, strip = fs + 10;
     var x0, y0, w, h;
@@ -200,16 +211,12 @@ scenery('line', { x1: 10, y1: -5, x2: 970, y2: -5, stroke: '#ffffff', 'stroke-da
 scenery('line', { x1: 67, y1: 4, x2: 67, y2: 436, stroke: '#ffffff', 'stroke-dasharray': '8 8' });
 scenery('rect', { x: 415, y: -11, width: 80, height: 12, fill: '#9ca3af' });
 scenery('rect', { x: 61, y: 165, width: 12, height: 100, fill: '#9ca3af' });
-// Buildings below VEG. and DRIED SEC.
-drawBuilding(385, 282, 50, 50, '#cbd5e1');
-drawBuilding(450, 290, 70, 42, '#d6d3d1');
-drawBuilding(535, 278, 45, 54, '#bfdbfe');
+// BLDG. 6 outline
+scenery('rect', { x: 360, y: 170, width: 242, height: 157, fill: '#ffffff', stroke: '#374151', 'stroke-width': 2 });
+addText(svg, 'BLDG. 6', 481, 182, 13, false);
 
-// Tall buildings below PAINITAN SEC.
-drawBuilding(708, 340, 40, 86, '#bfdbfe');
-drawBuilding(756, 324, 34, 102, '#cbd5e1');
-drawBuilding(840, 332, 46, 94, '#d6d3d1');
-drawBuilding(938, 336, 28, 90, '#fecaca');
+// Tall building on the right edge
+drawBuilding(924, 328, 38, 98, '#cbd5e1');
 
 // Cellular tower beside PAINITAN SEC.
 drawTower(938, 316, 80);
@@ -225,14 +232,8 @@ for (var j = 0; j < 8; j++) {
 
 // Trees estimated from Google satellite view: [x, y, size]
 var TREES = [
-    // Across Rizal Street, near PACCI Hotel
-    [700, -22, 11], [718, -30, 13], [737, -20, 12], [756, -31, 11], [773, -21, 13], [792, -28, 10],
-    // Across Rizal Street, near the church and school
-    [842, -24, 11], [860, -31, 13], [880, -21, 12], [899, -30, 12], [918, -22, 13], [938, -29, 11],
-    // Beside the big market roof
-    [260, 320, 10], [272, 330, 8], [258, 335, 7],
-    // Along the shore, past the Civic Center side
-    [805, 388, 9], [820, 398, 7], [905, 392, 10], [922, 382, 8]
+    [700, -32, 11], [718, -40, 13], [737, -30, 12], [756, -41, 11], [773, -31, 13], [792, -38, 10],
+    [842, -34, 11], [860, -41, 13], [880, -31, 12], [899, -40, 12], [918, -32, 13], [938, -39, 11]
 ];
 
 function drawTree(x, y, r) {
@@ -507,6 +508,7 @@ window.addEventListener('pageshow', function (e) {
     // Back/Forward can show an old cached copy of the page, so load a fresh one.
     var nav = performance.getEntriesByType('navigation')[0];
     if (e.persisted || (nav && nav.type === 'back_forward')) {
+        try { sessionStorage.setItem('market-came-back', '1'); } catch (err) {}
         window.location.reload();
         return;
     }

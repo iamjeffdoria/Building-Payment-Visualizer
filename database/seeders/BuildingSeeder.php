@@ -25,6 +25,8 @@ class BuildingSeeder extends Seeder
             ['ds',   'DRIED SEC.',      'DS',   1200],
             ['ms',   'MEAT SEC.',       'MS',   1200],
             ['p1',   'PAINITAN SEC.',   'P1',   1400],
+            ['p2',   'PAINITAN SEC. 2', 'P2',   1400],
+            ['p3',   'PAINITAN SEC. 3', 'P3',   1400],
             ['fs',   'FISH SEC.',       'FS',   1200],
         ];
 
