@@ -9,8 +9,7 @@ class DemoStallSeeder extends Seeder
 {
     public function run(): void
     {
-        $count = 50;
-        $skip = ['b2', 'b7a']; // already seeded with 42 demo stalls
+        $big = ['b1', 'b2', 'b5']; // these 3 get 30 stalls, every other building gets 20
 
         $year = today()->year;
         $month = today()->month;
@@ -25,7 +24,9 @@ class DemoStallSeeder extends Seeder
         // Mostly paid, some unpaid (only this month missing), some overdue.
         $types = ['paid', 'paid', 'overdue', 'paid', 'unpaid', 'paid', 'overdue', 'paid', 'unpaid', 'paid'];
 
-        foreach (Building::whereNotIn('code', $skip)->get() as $building) {
+        foreach (Building::all() as $building) {
+            $count = in_array($building->code, $big) ? 30 : 20;
+
             for ($i = 1; $i <= $count; $i++) {
                 $stallNo = $building->short . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
 
