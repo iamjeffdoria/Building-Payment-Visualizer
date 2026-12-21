@@ -9,10 +9,8 @@ class DemoStallSeeder extends Seeder
 {
     public function run(): void
     {
-        $code = 'b2';   // change to b1, b3, b5, ... to fill another building
-        $count = 42;
-
-        $building = Building::where('code', $code)->firstOrFail();
+        $count = 50;
+        $skip = ['b2', 'b7a']; // already seeded with 42 demo stalls
 
         $year = today()->year;
         $month = today()->month;
@@ -27,33 +25,35 @@ class DemoStallSeeder extends Seeder
         // Mostly paid, some unpaid (only this month missing), some overdue.
         $types = ['paid', 'paid', 'overdue', 'paid', 'unpaid', 'paid', 'overdue', 'paid', 'unpaid', 'paid'];
 
-        for ($i = 1; $i <= $count; $i++) {
-            $stallNo = $building->short . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
+        foreach (Building::whereNotIn('code', $skip)->get() as $building) {
+            for ($i = 1; $i <= $count; $i++) {
+                $stallNo = $building->short . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
 
-            if ($building->stalls()->where('stall_no', $stallNo)->exists()) {
-                continue;
-            }
+                if ($building->stalls()->where('stall_no', $stallNo)->exists()) {
+                    continue;
+                }
 
-            $stall = $building->stalls()->create([
-                'stall_no' => $stallNo,
-                'tenant_name' => $names[($i - 1) % count($names)] . ' (demo)',
-                'amount' => $building->rent,
-            ]);
-
-            $paidMonths = match ($types[($i - 1) % count($types)]) {
-                'paid' => array_merge($past, [$month]),
-                'unpaid' => $past,
-                // overdue: skip at least one earlier month
-                default => $past ? array_slice($past, 0, mt_rand(0, count($past) - 1)) : [],
-            };
-
-            foreach ($paidMonths as $m) {
-                $stall->payments()->create([
-                    'year' => $year,
-                    'month' => $m,
+                $stall = $building->stalls()->create([
+                    'stall_no' => $stallNo,
+                    'tenant_name' => $names[($i - 1) % count($names)] . ' (demo)',
                     'amount' => $building->rent,
-                    'paid_on' => now()->setDate($year, $m, 5)->toDateString(),
                 ]);
+
+                $paidMonths = match ($types[($i - 1) % count($types)]) {
+                    'paid' => array_merge($past, [$month]),
+                    'unpaid' => $past,
+                    // overdue: skip at least one earlier month
+                    default => $past ? array_slice($past, 0, mt_rand(0, count($past) - 1)) : [],
+                };
+
+                foreach ($paidMonths as $m) {
+                    $stall->payments()->create([
+                        'year' => $year,
+                        'month' => $m,
+                        'amount' => $building->rent,
+                        'paid_on' => now()->setDate($year, $m, 5)->toDateString(),
+                    ]);
+                }
             }
         }
     }

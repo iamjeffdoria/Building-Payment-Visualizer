@@ -3,30 +3,30 @@ var tip = document.getElementById('map-tip');
 var NS = 'http://www.w3.org/2000/svg';
 var DATA = JSON.parse(svg.dataset.buildings || '{}');
 
-// x, y, w, h are SVG coordinates. v = vertical label.
+// x, y, w, h are SVG coordinates. Every building is wide so its stall grid has room.
 var BUILDINGS = [
-    { id: 'b7b', label: 'BLDG. 7B', x: 128, y: 8,   w: 51,  h: 187, v: true },
-    { id: 'b7a', label: 'BLDG. 7A', x: 192, y: 8,   w: 51,  h: 187, v: true },
-    { id: 'b2',  label: 'BLDG. 2',  x: 262, y: 8,   w: 220, h: 80 },
-    { id: 'b1',  label: 'BLDG. 1',  x: 495, y: 8,   w: 200, h: 80 },
-    { id: 'b5',  label: 'BLDG. 5',  x: 392, y: 112, w: 172, h: 50 },
-    { id: 'b4',  label: 'BLDG. 4',  x: 288, y: 112, w: 55,  h: 196, v: true },
-    { id: 'b3',  label: 'BLDG. 3',  x: 612, y: 110, w: 56,  h: 195, v: true },
-    { id: 'b7',  label: 'BLDG. 7 1ST FL.', x: 35,  y: 240, w: 200, h: 70, fs: 13 },
-    { id: 'b7f2', label: 'BLDG. 7 2ND FL.', x: 35, y: 316, w: 200, h: 28, fs: 11 },
-    { id: 'rl',  label: 'ROW L',    x: 23,  y: 350, w: 217, h: 48 },
-    { id: 'rk',  label: 'ROW K',    x: 254, y: 348, w: 134, h: 47 },
-    { id: 'vs',  label: 'VEG. SEC.',   x: 360, y: 195, w: 115, h: 50, fs: 12 },
-    { id: 'ds',  label: 'DRIED SEC.',  x: 487, y: 195, w: 115, h: 50, fs: 12 },
-    { id: 'ms',  label: 'MEAT SEC.',   x: 405, y: 345, w: 135, h: 50, fs: 13 },
-    { id: 'fs',  label: 'FISH SEC.',   x: 552, y: 345, w: 135, h: 50, fs: 13 },
-    { id: 'p1',  label: 'PAINITAN SEC.', x: 720, y: 258, w: 170, h: 27, fs: 11 }
+    { id: 'b1',   label: 'BLDG. 1',         x: 10,  y: 10,   w: 480, h: 130 },
+    { id: 'b2',   label: 'BLDG. 2',         x: 510, y: 10,   w: 480, h: 130 },
+    { id: 'b3',   label: 'BLDG. 3',         x: 10,  y: 150,  w: 480, h: 130 },
+    { id: 'b4',   label: 'BLDG. 4',         x: 510, y: 150,  w: 480, h: 130 },
+    { id: 'b5',   label: 'BLDG. 5',         x: 10,  y: 290,  w: 480, h: 130 },
+    { id: 'b7',   label: 'BLDG. 7 1ST FL.', x: 510, y: 290,  w: 480, h: 130 },
+    { id: 'b7f2', label: 'BLDG. 7 2ND FL.', x: 10,  y: 430,  w: 480, h: 130 },
+    { id: 'b7a',  label: 'BLDG. 7A',        x: 510, y: 430,  w: 480, h: 130 },
+    { id: 'b7b',  label: 'BLDG. 7B',        x: 10,  y: 570,  w: 480, h: 130 },
+    { id: 'rk',   label: 'ROW K',           x: 510, y: 570,  w: 480, h: 130 },
+    { id: 'rl',   label: 'ROW L',           x: 10,  y: 710,  w: 480, h: 130 },
+    { id: 'vs',   label: 'VEG. SEC.',       x: 510, y: 710,  w: 480, h: 130 },
+    { id: 'ds',   label: 'DRIED SEC.',      x: 10,  y: 850,  w: 480, h: 130 },
+    { id: 'ms',   label: 'MEAT SEC.',       x: 510, y: 850,  w: 480, h: 130 },
+    { id: 'fs',   label: 'FISH SEC.',       x: 10,  y: 990,  w: 480, h: 130 },
+    { id: 'p1',   label: 'PAINITAN SEC.',   x: 510, y: 990,  w: 480, h: 130 }
 ];
 
 // Non-interactive landmarks
 var LANDMARKS = [
-    { label: 'PALOMPON', label2: 'CIVIC CENTER', x: 711, y: 9, w: 242, h: 204 },
-    { label: 'METRO BANK', x: 773, y: 214, w: 115, h: 40, fs: 10 }
+    { label: 'PALOMPON', label2: 'CIVIC CENTER', x: 10,  y: 1130, w: 480, h: 60 },
+    { label: 'METRO BANK', x: 510, y: 1130, w: 480, h: 60, fs: 12 }
 ];
 
 var STALL_COLORS = { paid: '#22c55e', unpaid: '#d1d5db', overdue: '#ef4444' };
@@ -59,30 +59,14 @@ function addText(g, str, cx, cy, fs, rotate, weight) {
     g.appendChild(t);
 }
 
-// One box per stall, sized so every stall fits inside the building.
 function drawStalls(g, b, stalls) {
     var n = stalls.length;
-    var fs = Math.min(b.fs || 14, 12);
-    var pad = 4, gap = 2, strip;
-    var x0, y0, w, h;
+    var fs = 14, pad = 6, gap = 3, strip = fs + 10;
 
-    // Reserve a strip for the building name, the rest is for the stall grid.
-    if (b.v) {
-        strip = fs + 8;
-        addText(g, b.label, b.x + strip / 2, b.y + b.h / 2, fs, true);
-        x0 = b.x + strip; y0 = b.y + pad;
-        w = b.w - strip - pad; h = b.h - pad * 2;
-    } else if (b.h < 40) {
-        strip = b.label.length * fs * 0.65 + 10;
-        addText(g, b.label, b.x + strip / 2, b.y + b.h / 2, fs, false);
-        x0 = b.x + strip; y0 = b.y + pad;
-        w = b.w - strip - pad; h = b.h - pad * 2;
-    } else {
-        strip = fs + 8;
-        addText(g, b.label, b.x + b.w / 2, b.y + strip / 2 + 1, fs, false);
-        x0 = b.x + pad; y0 = b.y + strip;
-        w = b.w - pad * 2; h = b.h - strip - pad;
-    }
+    addText(g, b.label, b.x + b.w / 2, b.y + strip / 2 + 1, fs, false);
+
+    var x0 = b.x + pad, y0 = b.y + strip;
+    var w = b.w - pad * 2, h = b.h - strip - pad;
 
     if (!n || w <= 0 || h <= 0) return;
 
@@ -94,7 +78,7 @@ function drawStalls(g, b, stalls) {
         if (s > best.s) best = { s: s, c: c };
     }
 
-    var size = Math.min(best.s, 30); // don't let a few stalls become giant boxes
+    var size = Math.min(best.s, 34);
     if (size <= 0) return;
 
     var cols = best.c;
@@ -108,7 +92,7 @@ function drawStalls(g, b, stalls) {
         var rect = el('rect', {
             x: sx + (i % cols) * (size + gap),
             y: sy + Math.floor(i / cols) * (size + gap),
-            width: size, height: size, rx: 1.5,
+            width: size, height: size, rx: 2,
             fill: STALL_COLORS[st.status] || STALL_COLORS.unpaid,
             stroke: '#ffffff', 'stroke-width': 0.5,
             style: 'cursor:pointer'

@@ -31,7 +31,7 @@
             </div>
 
             <div class="rounded-lg border border-gray-200 bg-gray-50">
-                <svg id="market-map" viewBox="10 0 960 415" class="block w-full select-none" data-buildings="{{ $buildingData->toJson() }}"></svg>
+                <svg id="market-map" viewBox="0 0 1000 1200" class="block w-full select-none" data-buildings="{{ $buildingData->toJson() }}"></svg>
             </div>
         </div>
 
