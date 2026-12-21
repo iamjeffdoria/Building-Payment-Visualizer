@@ -229,8 +229,10 @@ var lastStall = null;
 
 function clearStall() {
     if (lastStall) {
-        lastStall.setAttribute('stroke', '#ffffff');
-        lastStall.setAttribute('stroke-width', 0.5);
+        // The last clicked stall keeps its blue border.
+        var marked = lastStall === restoreRect;
+        lastStall.setAttribute('stroke', marked ? '#2563eb' : '#ffffff');
+        lastStall.setAttribute('stroke-width', marked ? 3 : 0.5);
         lastStall = null;
     }
 }
@@ -288,7 +290,7 @@ function restoreLast() {
     clearStall();
     lastStall = restoreRect;
     restoreRect.setAttribute('stroke', '#2563eb');
-    restoreRect.setAttribute('stroke-width', 1.5);
+    restoreRect.setAttribute('stroke-width', 3);
     highlight(restoreRect.parentNode.getAttribute('data-id'));
 
     tip.innerHTML = stallHtml(restoreRect._stall);
@@ -297,7 +299,14 @@ function restoreLast() {
     moveTip({ clientX: r.right, clientY: r.bottom });
 }
 
-window.addEventListener('pageshow', function () {
+window.addEventListener('pageshow', function (e) {
+    // Back/Forward can show an old cached copy of the page, so load a fresh one.
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (e.persisted || (nav && nav.type === 'back_forward')) {
+        window.location.reload();
+        return;
+    }
+
     // Short delay so the browser finishes restoring the scroll position first.
     setTimeout(restoreLast, 150);
 });
