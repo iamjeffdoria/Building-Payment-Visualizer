@@ -1,5 +1,5 @@
 var svg = document.getElementById('market-map');
-var panel = document.getElementById('map-panel');
+var tip = document.getElementById('map-tip');
 var NS = 'http://www.w3.org/2000/svg';
 var DATA = JSON.parse(svg.dataset.buildings || '{}');
 
@@ -7,8 +7,8 @@ var DATA = JSON.parse(svg.dataset.buildings || '{}');
 var BUILDINGS = [
     { id: 'b7b', label: 'BLDG. 7B', x: 128, y: 8,   w: 51,  h: 187, v: true },
     { id: 'b7a', label: 'BLDG. 7A', x: 192, y: 8,   w: 51,  h: 187, v: true },
-    { id: 'b2',  label: 'BLDG. 2',  x: 292, y: 8,   w: 178, h: 52 },
-    { id: 'b1',  label: 'BLDG. 1',  x: 485, y: 9,   w: 170, h: 52 },
+    { id: 'b2',  label: 'BLDG. 2',  x: 262, y: 8,   w: 220, h: 80 },
+    { id: 'b1',  label: 'BLDG. 1',  x: 495, y: 8,   w: 200, h: 80 },
     { id: 'b5',  label: 'BLDG. 5',  x: 392, y: 112, w: 172, h: 50 },
     { id: 'b4',  label: 'BLDG. 4',  x: 288, y: 112, w: 55,  h: 196, v: true },
     { id: 'b3',  label: 'BLDG. 3',  x: 612, y: 110, w: 56,  h: 195, v: true },
@@ -28,6 +28,13 @@ var LANDMARKS = [
     { label: 'PALOMPON', label2: 'CIVIC CENTER', x: 711, y: 9, w: 242, h: 204 },
     { label: 'METRO BANK', x: 773, y: 214, w: 115, h: 40, fs: 10 }
 ];
+
+var STALL_COLORS = { paid: '#22c55e', unpaid: '#d1d5db', overdue: '#ef4444' };
+var BADGES = {
+    paid: 'bg-green-100 text-green-800',
+    unpaid: 'bg-gray-200 text-gray-700',
+    overdue: 'bg-red-100 text-red-800'
+};
 
 function fillFor(rate) {
     if (rate >= 0.7) return '#86efac';
@@ -52,6 +59,65 @@ function addText(g, str, cx, cy, fs, rotate, weight) {
     g.appendChild(t);
 }
 
+// One box per stall, sized so every stall fits inside the building.
+function drawStalls(g, b, stalls) {
+    var n = stalls.length;
+    var fs = Math.min(b.fs || 14, 12);
+    var pad = 4, gap = 2, strip;
+    var x0, y0, w, h;
+
+    // Reserve a strip for the building name, the rest is for the stall grid.
+    if (b.v) {
+        strip = fs + 8;
+        addText(g, b.label, b.x + strip / 2, b.y + b.h / 2, fs, true);
+        x0 = b.x + strip; y0 = b.y + pad;
+        w = b.w - strip - pad; h = b.h - pad * 2;
+    } else if (b.h < 40) {
+        strip = b.label.length * fs * 0.65 + 10;
+        addText(g, b.label, b.x + strip / 2, b.y + b.h / 2, fs, false);
+        x0 = b.x + strip; y0 = b.y + pad;
+        w = b.w - strip - pad; h = b.h - pad * 2;
+    } else {
+        strip = fs + 8;
+        addText(g, b.label, b.x + b.w / 2, b.y + strip / 2 + 1, fs, false);
+        x0 = b.x + pad; y0 = b.y + strip;
+        w = b.w - pad * 2; h = b.h - strip - pad;
+    }
+
+    if (!n || w <= 0 || h <= 0) return;
+
+    // Try every column count and keep the one that gives the biggest square.
+    var best = { s: 0, c: 1 };
+    for (var c = 1; c <= n; c++) {
+        var r = Math.ceil(n / c);
+        var s = Math.min((w - (c - 1) * gap) / c, (h - (r - 1) * gap) / r);
+        if (s > best.s) best = { s: s, c: c };
+    }
+
+    var size = Math.min(best.s, 30); // don't let a few stalls become giant boxes
+    if (size <= 0) return;
+
+    var cols = best.c;
+    var rows = Math.ceil(n / cols);
+    var gw = cols * size + (cols - 1) * gap;
+    var gh = rows * size + (rows - 1) * gap;
+    var sx = x0 + (w - gw) / 2;
+    var sy = y0 + (h - gh) / 2;
+
+    stalls.forEach(function (st, i) {
+        var rect = el('rect', {
+            x: sx + (i % cols) * (size + gap),
+            y: sy + Math.floor(i / cols) * (size + gap),
+            width: size, height: size, rx: 1.5,
+            fill: STALL_COLORS[st.status] || STALL_COLORS.unpaid,
+            stroke: '#ffffff', 'stroke-width': 0.5,
+            style: 'cursor:pointer'
+        });
+        rect._stall = st; // read back on hover / click
+        g.appendChild(rect);
+    });
+}
+
 // Draw landmarks
 LANDMARKS.forEach(function (l) {
     var g = el('g');
@@ -65,11 +131,11 @@ LANDMARKS.forEach(function (l) {
     svg.appendChild(g);
 });
 
-// Draw buildings (only the counts come from the server, used for the color)
+// Draw buildings (color = collection rate, boxes = stalls)
 BUILDINGS.forEach(function (b) {
-    var d = DATA[b.id] || { total: 0, paid: 0, panel: null };
-    b.total = d.total;
-    b.panel = d.panel;
+    var d = DATA[b.id] || { total: 0, stalls: [], url: null };
+    b.url = d.url;
+    b.stalls = d.stalls || [];
     var rate = d.rate || 0;
 
     var g = el('g', { 'data-id': b.id, class: 'building', style: 'cursor:pointer' });
@@ -78,20 +144,71 @@ BUILDINGS.forEach(function (b) {
         fill: d.total ? fillFor(rate) : '#e5e7eb', stroke: '#374151', 'stroke-width': 2
     });
     g.appendChild(b.rect);
-    addText(g, b.label, b.x + b.w / 2, b.y + b.h / 2, b.fs || 14, !!b.v);
+
+    if (b.stalls.length) {
+        drawStalls(g, b, b.stalls);
+    } else {
+        addText(g, b.label, b.x + b.w / 2, b.y + b.h / 2, b.fs || 14, !!b.v);
+    }
     svg.appendChild(g);
 });
 
-var pinned = null;     // building id the user clicked to pin
-var shown = null;      // building id currently displayed in the panel
-var shownKey = null;   // avoids re-rendering the same panel (prevents flicker)
-var cache = {};
-var reqId = 0;
-var hoverTimer = null;
-var HEADERS = { 'X-Requested-With': 'XMLHttpRequest' };
+// ---- Floating tooltip ----
+function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
 
-function byId(id) {
-    return BUILDINGS.filter(function (b) { return b.id === id; })[0] || null;
+function money(n) {
+    return '₱' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function cap(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function stallHtml(s) {
+    return '<div class="flex items-center justify-between gap-2">' +
+            '<strong class="text-sm">' + esc(s.no) + '</strong>' +
+            '<span class="rounded-full px-2 py-0.5 text-[11px] ' + (BADGES[s.status] || BADGES.unpaid) + '">' + cap(s.status) + '</span>' +
+        '</div>' +
+        '<div class="mt-1 text-gray-700">' + esc(s.name) + '</div>' +
+        '<div class="mt-2 flex justify-between text-gray-500"><span>Monthly</span><span class="font-medium text-gray-800">' + money(s.amount) + '</span></div>' +
+        '<div class="flex justify-between text-gray-500"><span>Months paid</span><span class="font-medium text-gray-800">' + s.months + ' / 12</span></div>' +
+        '<div class="mt-2 text-[11px] text-blue-600">Click to open payments</div>';
+}
+
+function buildingHtml(b) {
+    var c = { paid: 0, unpaid: 0, overdue: 0 };
+    b.stalls.forEach(function (s) { if (c[s.status] !== undefined) c[s.status]++; });
+    return '<strong class="text-sm">' + esc(b.label) + '</strong>' +
+        '<div class="text-gray-500">' + b.stalls.length + ' stalls</div>' +
+        '<div class="mt-2 grid grid-cols-3 gap-1 text-center">' +
+            '<div class="rounded bg-green-50 py-1"><div class="font-semibold text-green-800">' + c.paid + '</div>Paid</div>' +
+            '<div class="rounded bg-gray-100 py-1"><div class="font-semibold text-gray-700">' + c.unpaid + '</div>Unpaid</div>' +
+            '<div class="rounded bg-red-50 py-1"><div class="font-semibold text-red-800">' + c.overdue + '</div>Overdue</div>' +
+        '</div>' +
+        '<div class="mt-2 text-[11px] text-blue-600">Click to manage stalls</div>';
+}
+
+function moveTip(e) {
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    var x = e.clientX + 16, y = e.clientY + 16;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 16;
+    if (y + h > window.innerHeight - 8) y = e.clientY - h - 16;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+}
+
+function hideTip() {
+    tip.classList.add('hidden');
+}
+
+function findBuilding(target) {
+    var g = target.closest('[data-id]');
+    if (!g) return null;
+    return BUILDINGS.filter(function (b) { return b.id === g.dataset.id; })[0] || null;
 }
 
 function highlight(activeId) {
@@ -99,130 +216,54 @@ function highlight(activeId) {
         var on = b.id === activeId;
         b.rect.setAttribute('stroke', on ? '#2563eb' : '#374151');
         b.rect.setAttribute('stroke-width', on ? 4 : 2);
-        b.rect.style.filter = on ? 'brightness(0.95)' : '';
     });
 }
 
-function setPanel(html) {
-    panel.innerHTML = html;
-    panel.style.opacity = '1';
-}
+var lastStall = null;
 
-function renderEmpty() {
-    reqId++;
-    shown = null;
-    shownKey = null;
-    setPanel(
-        '<strong>Stall details</strong>' +
-        '<p class="mt-1.5 text-sm text-gray-500">Hover over a building on the map to see its stalls and payment status.</p>'
-    );
-}
-
-// The panel HTML is rendered by Laravel. We only fetch and drop it in.
-function showPanel(b) {
-    if (!b || !b.panel) { renderEmpty(); return; }
-
-    var isPinned = pinned === b.id;
-    var key = b.id + (isPinned ? ':1' : ':0');
-
-    highlight(b.id);
-    if (shownKey === key) return; // already showing this one, nothing to redraw
-
-    var req = ++reqId;
-    shown = b.id;
-    shownKey = key;
-
-    if (cache[key]) {
-        setPanel(cache[key]);
-        return;
-    }
-
-    // Keep the old content on screen (dimmed) instead of flashing a "Loading..." text.
-    panel.style.opacity = '0.5';
-
-    fetch(b.panel + (isPinned ? '?pinned=1' : ''), { headers: HEADERS })
-        .then(function (r) { return r.text(); })
-        .then(function (html) {
-            cache[key] = html;
-            if (req === reqId) setPanel(html);
-        })
-        .catch(function () {
-            if (req !== reqId) return;
-            shownKey = null;
-            setPanel('<p class="text-sm text-red-600">Could not load stalls.</p>');
-        });
-}
-
-// Load every building's panel quietly in the background so hovering feels instant.
-function prefetch() {
-    var queue = BUILDINGS.filter(function (b) { return b.panel; });
-    (function next() {
-        var b = queue.shift();
-        if (!b) return;
-        var key = b.id + ':0';
-        if (cache[key]) { next(); return; }
-        fetch(b.panel, { headers: HEADERS })
-            .then(function (r) { return r.text(); })
-            .then(function (html) { cache[key] = html; })
-            .catch(function () {})
-            .then(function () { setTimeout(next, 150); });
-    })();
-}
-
-function findBuilding(target) {
-    var g = target.closest('[data-id]');
-    if (!g) return null;
-    return byId(g.dataset.id);
-}
-
-// On small screens the panel sits below the map, so bring it into view after a click.
-function scrollToPanel() {
-    if (window.innerWidth < 1280) {
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function clearStall() {
+    if (lastStall) {
+        lastStall.setAttribute('stroke', '#ffffff');
+        lastStall.setAttribute('stroke-width', 0.5);
+        lastStall = null;
     }
 }
 
-// Hover: short delay so quickly sweeping the mouse across the map doesn't flash every panel.
-svg.addEventListener('mouseover', function (e) {
+svg.addEventListener('mousemove', function (e) {
     var b = findBuilding(e.target);
-    clearTimeout(hoverTimer);
-    if (!b) return;
+    if (!b) { hideTip(); highlight(null); clearStall(); return; }
+
     highlight(b.id);
-    hoverTimer = setTimeout(function () { showPanel(b); }, 100);
+
+    var s = e.target._stall;
+    if (s) {
+        if (lastStall !== e.target) {
+            clearStall();
+            lastStall = e.target;
+            lastStall.setAttribute('stroke', '#2563eb');
+            lastStall.setAttribute('stroke-width', 1.5);
+            tip.innerHTML = stallHtml(s);
+        }
+    } else {
+        clearStall();
+        tip.innerHTML = buildingHtml(b);
+    }
+
+    tip.classList.remove('hidden');
+    moveTip(e);
 });
 
-// Leaving the map: go back to the pinned building, otherwise keep the last one shown.
 svg.addEventListener('mouseleave', function () {
-    clearTimeout(hoverTimer);
-    var p = byId(pinned);
-    if (p) { showPanel(p); return; }
-    highlight(shown);
+    hideTip();
+    highlight(null);
+    clearStall();
 });
 
-// Click a building to pin it. Click it again (or empty space) to unpin.
+// Click a stall to open its payments, click the rest of the building to manage its stalls.
 svg.addEventListener('click', function (e) {
-    clearTimeout(hoverTimer);
+    var s = e.target._stall;
+    if (s && s.url) { window.location.href = s.url; return; }
+
     var b = findBuilding(e.target);
-
-    if (b && pinned !== b.id) {
-        pinned = b.id;
-        showPanel(b);
-        scrollToPanel();
-        return;
-    }
-
-    pinned = null;
-    var cur = byId(shown);
-    if (cur) showPanel(cur); else highlight(null);
+    if (b && b.url) window.location.href = b.url;
 });
-
-panel.addEventListener('click', function (e) {
-    if (e.target.closest('[data-unpin]')) {
-        pinned = null;
-        var cur = byId(shown);
-        if (cur) showPanel(cur); else highlight(null);
-    }
-});
-
-renderEmpty();
-prefetch();

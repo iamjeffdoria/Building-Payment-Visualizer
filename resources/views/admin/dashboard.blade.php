@@ -15,13 +15,13 @@
         </p>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+    <div>
         {{-- Map --}}
-        <div class="rounded-xl bg-white p-5 shadow-sm">
+        <div class="rounded-xl bg-white p-2 shadow-sm sm:p-3">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <strong>LGU Palompon Market Map</strong>
-                    <p class="text-sm text-gray-500">Hover a building to see its stalls. Click to pin it.</p>
+                    <p class="text-sm text-gray-500">Each small box is a stall (green paid, gray unpaid, red overdue). Hover a stall for details, click to open it.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3 text-xs text-gray-600">
                     <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-green-300"></span>Mostly paid</span>
@@ -35,10 +35,8 @@
             </div>
         </div>
 
-        {{-- Details panel (HTML is rendered by the server) --}}
-        <div class="rounded-xl bg-white p-5 shadow-sm xl:sticky xl:top-20 xl:min-h-[34rem]">
-            <div id="map-panel" class="transition-opacity duration-150"></div>
-        </div>
+        {{-- Floating tooltip for stalls and buildings (filled by dashboard.js) --}}
+        <div id="map-tip" class="pointer-events-none fixed left-0 top-0 z-50 hidden w-60 rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-xl"></div>
     </div>
 @endsection
 
