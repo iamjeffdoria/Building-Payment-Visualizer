@@ -137,6 +137,116 @@ LANDMARKS.forEach(function (l) {
     svg.appendChild(g);
 });
 
+// ---- Scenery (decoration only) ----
+function scenery(name, attrs) {
+    attrs['pointer-events'] = 'none';
+    var node = el(name, attrs);
+    svg.appendChild(node);
+    return node;
+}
+
+function drawBuilding(x, y, w, h, color) {
+    scenery('rect', { x: x + 4, y: y + 4, width: w, height: h, fill: '#000000', opacity: 0.12 });
+    scenery('rect', { x: x, y: y, width: w, height: h, rx: 2, fill: color, stroke: '#6b7280' });
+    scenery('rect', { x: x, y: y, width: w, height: 6, fill: '#4b5563' });
+
+    // Windows
+    for (var wx = x + 6; wx <= x + w - 10; wx += 11) {
+        for (var wy = y + 12; wy <= y + h - 10; wy += 12) {
+            scenery('rect', { x: wx, y: wy, width: 5, height: 7, fill: '#e0f2fe' });
+        }
+    }
+}
+
+// Cellular tower: (x, y) is the middle of its base
+function drawTower(x, y, h) {
+    var top = y - h;
+    var steel = { stroke: '#4b5563', 'stroke-width': 1.5, fill: 'none' };
+    var path = 'M' + (x - 14) + ' ' + y + ' L' + x + ' ' + top + ' L' + (x + 14) + ' ' + y;
+
+    // Cross braces
+    for (var k = 0; k < 4; k++) {
+        var y1 = y - h * k / 5, y2 = y - h * (k + 1) / 5;
+        var w1 = 14 * (1 - k / 5), w2 = 14 * (1 - (k + 1) / 5);
+        path += ' M' + (x - w1) + ' ' + y1 + ' L' + (x + w2) + ' ' + y2 +
+            ' M' + (x + w1) + ' ' + y1 + ' L' + (x - w2) + ' ' + y2;
+    }
+    scenery('path', Object.assign({ d: path }, steel));
+
+    // Signal waves
+    [8, 15].forEach(function (r) {
+        scenery('path', {
+            d: 'M' + (x - r * 0.7) + ' ' + (top - r * 0.7) + ' A' + r + ' ' + r + ' 0 0 0 ' + (x - r * 0.7) + ' ' + (top + r * 0.7) +
+                ' M' + (x + r * 0.7) + ' ' + (top - r * 0.7) + ' A' + r + ' ' + r + ' 0 0 1 ' + (x + r * 0.7) + ' ' + (top + r * 0.7),
+            stroke: '#2563eb', 'stroke-width': 1.5, fill: 'none'
+        });
+    });
+    scenery('circle', { cx: x, cy: top, r: 3, fill: '#ef4444' });
+}
+
+function drawHouse(x, y, roof) {
+    scenery('rect', { x: x, y: y + 10, width: 24, height: 16, fill: '#fef3c7', stroke: '#9ca3af' });
+    scenery('polygon', { points: (x - 3) + ',' + (y + 11) + ' ' + (x + 12) + ',' + (y - 2) + ' ' + (x + 27) + ',' + (y + 11), fill: roof });
+    scenery('rect', { x: x + 9, y: y + 17, width: 6, height: 9, fill: '#92400e' });
+}
+
+// Sea
+scenery('rect', { x: 10, y: 436, width: 960, height: 34, fill: '#7dd3fc' });
+
+// Roads with center lines
+scenery('rect', { x: 10, y: -14, width: 960, height: 18, fill: '#9ca3af' });
+scenery('rect', { x: 58, y: -14, width: 18, height: 450, fill: '#9ca3af' });
+scenery('line', { x1: 10, y1: -5, x2: 970, y2: -5, stroke: '#ffffff', 'stroke-dasharray': '8 8' });
+scenery('line', { x1: 67, y1: 4, x2: 67, y2: 436, stroke: '#ffffff', 'stroke-dasharray': '8 8' });
+scenery('rect', { x: 415, y: -11, width: 80, height: 12, fill: '#9ca3af' });
+scenery('rect', { x: 61, y: 165, width: 12, height: 100, fill: '#9ca3af' });
+// Buildings below VEG. and DRIED SEC.
+drawBuilding(385, 282, 50, 50, '#cbd5e1');
+drawBuilding(450, 290, 70, 42, '#d6d3d1');
+drawBuilding(535, 278, 45, 54, '#bfdbfe');
+
+// Tall buildings below PAINITAN SEC.
+drawBuilding(708, 340, 40, 86, '#bfdbfe');
+drawBuilding(756, 324, 34, 102, '#cbd5e1');
+drawBuilding(840, 332, 46, 94, '#d6d3d1');
+drawBuilding(938, 336, 28, 90, '#fecaca');
+
+// Cellular tower beside PAINITAN SEC.
+drawTower(938, 316, 80);
+
+// Houses
+var ROOFS = ['#dc2626', '#2563eb', '#b45309', '#0f766e'];
+for (var i = 0; i < 13; i++) {
+    drawHouse(100 + i * 44, -52 + (i % 2) * 5, ROOFS[i % 4]);
+}
+for (var j = 0; j < 8; j++) {
+    drawHouse(22, 22 + j * 50, ROOFS[(j + 1) % 4]);
+}
+
+// Trees estimated from Google satellite view: [x, y, size]
+var TREES = [
+    // Across Rizal Street, near PACCI Hotel
+    [700, -22, 11], [718, -30, 13], [737, -20, 12], [756, -31, 11], [773, -21, 13], [792, -28, 10],
+    // Across Rizal Street, near the church and school
+    [842, -24, 11], [860, -31, 13], [880, -21, 12], [899, -30, 12], [918, -22, 13], [938, -29, 11],
+    // Beside the big market roof
+    [260, 320, 10], [272, 330, 8], [258, 335, 7],
+    // Along the shore, past the Civic Center side
+    [805, 388, 9], [820, 398, 7], [905, 392, 10], [922, 382, 8]
+];
+
+function drawTree(x, y, r) {
+    var g = el('g', { 'pointer-events': 'none' });
+    g.appendChild(el('circle', { cx: x + 2, cy: y + 2, r: r, fill: '#000000', opacity: 0.12 }));
+    g.appendChild(el('circle', { cx: x, cy: y, r: r, fill: '#15803d' }));
+    g.appendChild(el('circle', { cx: x - r * 0.25, cy: y - r * 0.25, r: r * 0.6, fill: '#22a352' }));
+    svg.appendChild(g);
+}
+
+TREES.forEach(function (t) {
+    drawTree(t[0], t[1], t[2]);
+});
+
 // Draw buildings (color = collection rate, boxes = stalls)
 BUILDINGS.forEach(function (b) {
     var d = DATA[b.id] || { total: 0, stalls: [], url: null };
