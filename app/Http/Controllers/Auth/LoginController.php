@@ -25,6 +25,7 @@ class LoginController extends Controller
 
             return redirect()->intended(route('admin.dashboard'))
                 ->with('greeting', 'Welcome back, ' . Auth::user()->name . '!')
+                ->with('prank', true)
                 ->withCookie(cookie('remembered_email', $credentials['email'], 60 * 24 * 30));
         }
 

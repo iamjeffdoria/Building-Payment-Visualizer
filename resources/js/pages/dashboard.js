@@ -348,6 +348,8 @@ function clearStall() {
 }
 
 svg.addEventListener('mousemove', function (e) {
+    if (isCompact()) return;
+
     var b = findBuilding(e.target);
     if (!b) { hideTip(); highlight(null); clearStall(); return; }
 
@@ -377,8 +379,94 @@ svg.addEventListener('mouseleave', function () {
     clearStall();
 });
 
+// ---- Phone / tablet: bottom sheet with big stall buttons ----
+function isCompact() {
+    return window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches;
+}
+
+var sheetStyle = document.createElement('style');
+sheetStyle.textContent =
+    '#stall-sheet{margin:auto auto 0;width:100%;max-width:480px;max-height:80dvh;padding:0;border:0;border-radius:20px 20px 0 0;overflow:hidden}' +
+    '#stall-sheet[open]{display:flex;flex-direction:column;animation:sheet-up .25s ease-out}' +
+    '#stall-sheet::backdrop{background:rgba(0,0,0,.5)}' +
+    '@keyframes sheet-up{from{transform:translateY(100%)}to{transform:translateY(0)}}' +
+    '.sh-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px 8px}' +
+    '.sh-head a{color:#2563eb;font-size:13px}' +
+    '.sh-close{width:40px;height:40px;border-radius:50%;background:#f3f4f6;font-size:22px}' +
+    '.sh-tabs{display:flex;gap:6px;padding:0 16px 10px}' +
+    '.sh-tabs button{flex:1;padding:8px 0;border-radius:999px;background:#f3f4f6;font-size:12px}' +
+    '.sh-tabs button.on{background:#111827;color:#fff}' +
+    '.sh-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow-y:auto;padding:4px 16px calc(16px + env(safe-area-inset-bottom))}' +
+    '.sh-grid a{display:block;min-width:0;padding:10px 6px;border-radius:12px;text-align:center;font-size:11px}' +
+    '.sh-grid b{display:block;font-size:15px}' +
+    '.sh-grid span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
+    '.sh-grid .paid{background:#dcfce7;color:#166534}' +
+    '.sh-grid .unpaid{background:#e5e7eb;color:#374151}' +
+    '.sh-grid .overdue{background:#fee2e2;color:#991b1b}' +
+    '.sh-grid .last{outline:3px solid #2563eb}';
+document.head.appendChild(sheetStyle);
+
+var sheet = document.createElement('dialog');
+sheet.id = 'stall-sheet';
+document.body.appendChild(sheet);
+var sheetBuilding = null;
+
+function renderSheet(filter) {
+    var b = sheetBuilding;
+
+    var tabs = ['all', 'overdue', 'unpaid', 'paid'].map(function (f) {
+        var n = b.stalls.filter(function (s) { return f === 'all' || s.status === f; }).length;
+        return '<button type="button" data-filter="' + f + '" class="' + (f === filter ? 'on' : '') + '">' + cap(f) + ' ' + n + '</button>';
+    }).join('');
+
+    var tiles = b.stalls.filter(function (s) { return filter === 'all' || s.status === filter; }).map(function (s) {
+        return '<a href="' + esc(s.url) + '" class="' + esc(s.status) + (s.url === lastSaved ? ' last' : '') + '">' +
+            '<b>' + esc(s.no) + '</b><span>' + esc(s.name) + '</span></a>';
+    }).join('');
+
+    sheet.innerHTML =
+        '<div class="sh-head">' +
+            '<div><strong>' + esc(b.label) + '</strong><br><a href="' + esc(b.url) + '">Manage stalls</a></div>' +
+            '<button type="button" data-close class="sh-close" aria-label="Close">&times;</button>' +
+        '</div>' +
+        '<div class="sh-tabs">' + tabs + '</div>' +
+        '<div class="sh-grid">' + (tiles || '<p>No stalls here.</p>') + '</div>';
+}
+
+function openSheet(b) {
+    sheetBuilding = b;
+    hideTip();
+    renderSheet('all');
+    sheet.showModal();
+
+    var last = sheet.querySelector('.last');
+    if (last) last.scrollIntoView({ block: 'center' });
+}
+
+sheet.addEventListener('click', function (e) {
+    if (e.target === sheet) { sheet.close(); return; } // tapped outside
+
+    var tab = e.target.closest('[data-filter]');
+    if (tab) {
+        e.stopPropagation();
+        renderSheet(tab.dataset.filter);
+        return;
+    }
+
+    var link = e.target.closest('.sh-grid a');
+    if (link) {
+        try { sessionStorage.setItem(LAST_KEY, link.getAttribute('href')); } catch (err) {}
+    }
+});
+
 // Click a stall to open its payments, click the rest of the building to manage its stalls.
 svg.addEventListener('click', function (e) {
+    if (isCompact()) {
+        var tapped = findBuilding(e.target);
+        if (tapped) openSheet(tapped);
+        return;
+    }
+
     var s = e.target._stall;
     if (s && s.url) {
         try { sessionStorage.setItem(LAST_KEY, s.url); } catch (err) {}
@@ -396,6 +484,12 @@ svg.addEventListener('click', function (e) {
 // After Back: highlight the last clicked stall and show its card again.
 function restoreLast() {
     if (!restoreRect) return;
+
+    if (isCompact()) {
+        var building = findBuilding(restoreRect);
+        if (building) openSheet(building);
+        return;
+    }
 
     clearStall();
     lastStall = restoreRect;

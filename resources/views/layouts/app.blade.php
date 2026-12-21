@@ -133,6 +133,34 @@
 <div id="toast-root" data-toasts="{{ json_encode($toasts) }}"
      class="pointer-events-none fixed right-4 top-20 z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2"></div>
 
+@if (session('prank'))
+    <style>
+        #prank-dialog { margin: auto; width: 240px; padding: 12px; border: 0; border-radius: 16px; overflow: hidden; text-align: center; box-shadow: 0 20px 40px rgba(0, 0, 0, .3); }
+        #prank-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+        #prank-dialog img { display: block; width: 100%; height: 200px; object-fit: contain; }
+        #prank-dialog p { margin-top: 8px; font-size: 14px; font-weight: 600; }
+        #prank-dialog[open] { animation: prank-in .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+        #prank-dialog[open].closing { animation: prank-out .3s ease-in forwards; }
+        #prank-bar { height: 4px; margin-top: 10px; background: #2563eb; border-radius: 4px; transform-origin: left; animation: prank-bar 3s linear forwards; }
+        @keyframes prank-in { from { opacity: 0; transform: scale(.2) rotate(-15deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+        @keyframes prank-out { to { opacity: 0; transform: scale(.2) rotate(15deg); } }
+        @keyframes prank-bar { to { transform: scaleX(0); } }
+    </style>
+    <dialog id="prank-dialog">
+        <img src="{{ asset('images/prank.png') }}" alt="">
+        <p>Hi! I'm watching your collections 👀</p>
+        <div id="prank-bar"></div>
+    </dialog>
+    <script>
+        (function () {
+            var box = document.getElementById('prank-dialog');
+            box.showModal();
+            setTimeout(function () { box.classList.add('closing'); }, 2700);
+            setTimeout(function () { box.close(); }, 3000);
+        })();
+    </script>
+@endif
+
 @stack('scripts')
 </body>
 </html>
