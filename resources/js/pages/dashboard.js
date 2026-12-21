@@ -136,15 +136,66 @@ function drawStalls(g, b, stalls) {
 }
 
 // Draw landmarks
+function shape(g, name, attrs) {
+    g.appendChild(el(name, attrs));
+}
+
+// White name plate so labels stay readable on top of the artwork
+function plate(g, cx, cy, w, h) {
+    shape(g, 'rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 6, fill: '#ffffff', stroke: '#9ca3af' });
+}
+
+// Civic Center / gym: ribbed metal roof
+function drawGym(g, l) {
+    var cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+    drawWalls(g, l, '#cbd5e1');
+    shape(g, 'rect', { x: l.x, y: l.y, width: l.w, height: l.h, fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 2 });
+    for (var x = l.x + 11; x < l.x + l.w; x += 11) {
+        shape(g, 'line', { x1: x, y1: l.y + 2, x2: x, y2: l.y + l.h - 2, stroke: '#94a3b8' });
+    }
+    drawRoof(g, l);
+    shape(g, 'line', { x1: l.x, y1: cy, x2: l.x + l.w, y2: cy, stroke: '#64748b', 'stroke-width': 3 });
+    plate(g, cx, cy, 150, 50);
+    addText(g, l.label, cx, cy - 10, 14, false, 700);
+    addText(g, l.label2, cx, cy + 10, 14, false, 700);
+}
+
+// Metro Bank: navy building with columns
+function drawBank(g, l) {
+    var b = { x: l.x, y: l.y + 6, w: l.w, h: l.h - 6 };
+    drawWalls(g, b, '#1e3a8a');
+    shape(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: '#1e3a8a', stroke: '#172554', 'stroke-width': 2 });
+    shape(g, 'rect', { x: b.x, y: b.y, width: b.w, height: 5, fill: '#fbbf24' });
+    [7, 15, b.w - 19, b.w - 11].forEach(function (dx) {
+        shape(g, 'rect', { x: b.x + dx, y: b.y + 9, width: 4, height: b.h - 12, fill: '#e2e8f0' });
+    });
+    addText(g, l.label, b.x + b.w / 2, b.y + b.h / 2 + 2, 10, false, 700);
+    g.lastChild.setAttribute('fill', '#ffffff');
+}
+
+// Baywalk: wooden deck with a railing and lamp posts on the sea side
+function drawBaywalk(g, l) {
+    var cx = l.x + l.w / 2, cy = l.y + l.h / 2, bottom = l.y + l.h;
+    shape(g, 'rect', { x: l.x, y: l.y, width: l.w, height: l.h, rx: 4, fill: '#e7c9a0', stroke: '#a16207', 'stroke-width': 2 });
+    for (var x = l.x + 14; x < l.x + l.w; x += 14) {
+        shape(g, 'line', { x1: x, y1: l.y + 2, x2: x, y2: bottom - 2, stroke: '#c8a374' });
+    }
+    shape(g, 'line', { x1: l.x + 4, y1: bottom - 8, x2: l.x + l.w - 4, y2: bottom - 8, stroke: '#78350f', 'stroke-width': 2 });
+    for (var p = l.x + 6; p < l.x + l.w; p += 18) {
+        shape(g, 'line', { x1: p, y1: bottom - 11, x2: p, y2: bottom - 3, stroke: '#78350f', 'stroke-width': 2 });
+    }
+    [24, 90, l.w - 90, l.w - 24].forEach(function (dx) {
+        shape(g, 'line', { x1: l.x + dx, y1: bottom - 8, x2: l.x + dx, y2: l.y + 14, stroke: '#374151', 'stroke-width': 2 });
+        shape(g, 'circle', { cx: l.x + dx, cy: l.y + 13, r: 5, fill: '#fde047', stroke: '#374151' });
+    });
+    plate(g, cx, cy - 4, 120, 28);
+    addText(g, l.label, cx, cy - 3, 16, false, 700);
+}
+
 LANDMARKS.forEach(function (l) {
     var g = el('g');
-    g.appendChild(el('rect', { x: l.x, y: l.y, width: l.w, height: l.h, fill: '#f3f4f6', stroke: '#9ca3af', 'stroke-width': 2 }));
-    if (l.label2) {
-        addText(g, l.label, l.x + l.w / 2, l.y + l.h / 2 - 10, 14, false, 600);
-        addText(g, l.label2, l.x + l.w / 2, l.y + l.h / 2 + 10, 14, false, 600);
-    } else {
-        addText(g, l.label, l.x + l.w / 2, l.y + l.h / 2, l.fs || 11, false, 600);
-    }
+    var draw = l.label2 ? drawGym : (l.label === 'BAYWALK' ? drawBaywalk : drawBank);
+    draw(g, l);
     svg.appendChild(g);
 });
 
@@ -248,6 +299,47 @@ TREES.forEach(function (t) {
     drawTree(t[0], t[1], t[2]);
 });
 
+// ---- 3D look for the stall buildings ----
+var defs = el('defs');
+// "roof-h" has a left-to-right ridge, "roof-v" has a top-to-bottom ridge.
+[['roof-h', 0, 1], ['roof-v', 1, 0]].forEach(function (r) {
+    var gradient = el('linearGradient', { id: r[0], x1: 0, y1: 0, x2: r[1], y2: r[2] });
+    [[0, '#ffffff', 0.35], [0.5, '#ffffff', 0.05], [0.5, '#000000', 0.03], [1, '#000000', 0.14]].forEach(function (s) {
+        gradient.appendChild(el('stop', { offset: s[0], 'stop-color': s[1], 'stop-opacity': s[2] }));
+    });
+    defs.appendChild(gradient);
+});
+svg.appendChild(defs);
+
+function drawWalls(g, b, color) {
+    var d = 5; // wall depth
+    var right = b.x + b.w, bottom = b.y + b.h;
+    var front = [b.x, bottom, right, bottom, right + d, bottom + d, b.x + d, bottom + d].join(' ');
+    var side = [right, b.y, right + d, b.y + d, right + d, bottom + d, right, bottom].join(' ');
+
+    [[front, 0.35], [side, 0.5]].forEach(function (wall) {
+        g.appendChild(el('polygon', { points: wall[0], fill: color, stroke: '#374151', 'stroke-width': 1 }));
+        g.appendChild(el('polygon', { points: wall[0], fill: '#000000', opacity: wall[1] }));
+    });
+
+    // Windows on the front wall
+    for (var x = b.x + 10; x < right - 6; x += 12) {
+        g.appendChild(el('rect', { x: x, y: bottom + 1.5, width: 6, height: 2.5, fill: '#e0f2fe' }));
+    }
+}
+
+function drawRoof(g, b) {
+    g.appendChild(el('rect', {
+        x: b.x + 1, y: b.y + 1, width: b.w - 2, height: b.h - 2,
+        fill: 'url(#' + (b.v ? 'roof-v' : 'roof-h') + ')', 'pointer-events': 'none'
+    }));
+    // Roof edge
+    g.appendChild(el('rect', {
+        x: b.x + 3, y: b.y + 3, width: b.w - 6, height: b.h - 6,
+        fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.7, 'pointer-events': 'none'
+    }));
+}
+
 // Draw buildings (color = collection rate, boxes = stalls)
 BUILDINGS.forEach(function (b) {
     var d = DATA[b.id] || { total: 0, stalls: [], url: null };
@@ -260,7 +352,9 @@ BUILDINGS.forEach(function (b) {
         x: b.x, y: b.y, width: b.w, height: b.h,
         fill: d.total ? fillFor(rate) : '#e5e7eb', stroke: '#374151', 'stroke-width': 2
     });
+    drawWalls(g, b, b.rect.getAttribute('fill'));
     g.appendChild(b.rect);
+    drawRoof(g, b);
 
     if (b.stalls.length) {
         drawStalls(g, b, b.stalls);
